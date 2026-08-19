@@ -1,7 +1,7 @@
 # The Gomti Grand
 
 Direct booking website for The Gomti Grand — a 4-star business hotel in Gomti Nagar, Lucknow.
-
+**Live Demo:** https://gomti-grand.pages.dev
 ## Tech Stack
 
 - **Frontend:** React 18, React Router, Vite
