@@ -1,7 +1,5 @@
-/**
- * Thin API client. In dev, Vite proxies /api to the FastAPI server on :8000,
- * so the browser only ever talks to one origin — no CORS, no mixed content.
- */
+import { fallback } from './fallback'
+
 const BASE = import.meta.env.VITE_API_BASE ?? ''
 
 async function request(path, { method = 'GET', body, signal } = {}) {
@@ -17,7 +15,6 @@ async function request(path, { method = 'GET', body, signal } = {}) {
     try {
       const data = await res.json()
       if (Array.isArray(data.detail)) {
-        // FastAPI validation errors -> one readable line
         detail = data.detail.map((d) => `${d.loc?.slice(-1)[0]}: ${d.msg}`).join(' · ')
       } else if (typeof data.detail === 'string') {
         detail = data.detail
@@ -32,22 +29,52 @@ async function request(path, { method = 'GET', body, signal } = {}) {
   return res.json()
 }
 
+function withFallback(apiFn, fallbackFn) {
+  return (...args) => apiFn(...args).catch(() => fallbackFn(...args))
+}
+
 export const api = {
-  hotel: () => request('/hotel'),
-  rooms: (q = {}) => request(`/rooms${qs(q)}`),
-  room: (id, q = {}) => request(`/rooms/${id}${qs(q)}`),
+  hotel: withFallback(
+    () => request('/hotel'),
+    () => fallback.hotel()
+  ),
+  rooms: withFallback(
+    (q = {}) => request(`/rooms${qs(q)}`),
+    () => fallback.rooms()
+  ),
+  room: withFallback(
+    (id, q = {}) => request(`/rooms/${id}${qs(q)}`),
+    (id) => fallback.room(id)
+  ),
   availability: (body) => request('/availability', { method: 'POST', body }),
-  compare: (q = {}) => request(`/rates/compare${qs(q)}`),
-  packages: () => request('/packages'),
-  dining: () => request('/dining'),
-  meetings: () => request('/meetings'),
-  reviews: () => request('/reviews'),
-  faqs: () => request('/faqs'),
+  compare: withFallback(
+    (q = {}) => request(`/rates/compare${qs(q)}`),
+    () => fallback.compare()
+  ),
+  packages: withFallback(
+    () => request('/packages'),
+    () => fallback.packages()
+  ),
+  dining: withFallback(
+    () => request('/dining'),
+    () => fallback.dining()
+  ),
+  meetings: withFallback(
+    () => request('/meetings'),
+    () => fallback.meetings()
+  ),
+  reviews: withFallback(
+    () => request('/reviews'),
+    () => fallback.reviews()
+  ),
+  faqs: withFallback(
+    () => request('/faqs'),
+    () => fallback.faqs()
+  ),
   book: (body) => request('/bookings', { method: 'POST', body }),
   enquiry: (body) => request('/enquiries', { method: 'POST', body }),
   adminSummary: () => request('/admin/summary'),
   updateRoom: (id, body) => request(`/admin/rooms/${id}`, { method: 'PATCH', body }),
-  /** Fire-and-forget lead tracking — never blocks or breaks the UI. */
   track: (kind, page, label) => {
     try {
       const payload = JSON.stringify({ kind, page, label })
